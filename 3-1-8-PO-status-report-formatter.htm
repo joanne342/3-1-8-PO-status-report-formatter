@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+html, body {
+    height: 100%;
+    margin: 0;
+}
+
+body {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+textarea {
+    width: 100%;
+    box-sizing: border-box;
+    resize: none;
+    font-family: Consolas, "Courier New", monospace;
+    white-space: pre;
+    overflow-x: auto;
+}
+
+#input {
+    height: 50%;
+}
+
+#output {
+    height: calc(50% - 6px);
+}
+
+#divider {
+    height: 6px;
+    background: #c0c0c0;
+    cursor: row-resize;
+    flex-shrink: 0;
+}
+
+#divider:hover {
+    background: #999;
+}
+</style>
+</head>
+
+<body>
+
+<textarea id="input" wrap="off" placeholder="Paste raw report here..."></textarea>
+
+<div id="divider"></div>
+
+<textarea id="output" wrap="off" readonly></textarea>
+
+<script>
+const input = document.getElementById('input');
+const output = document.getElementById('output');
+const divider = document.getElementById('divider');
+
+function processText() {
+    let text = input.value;
+	
+// ==========================================
+// Text processing
+// ==========================================
+
+// Put O/Date on new line
+text = text.replace(/O\/Date/gi, '\nO/Date');
+	
+// Put D/Date on new line
+text = text.replace(/D\/Date/gi, '\nD/Date');
+	
+// Replace SPC with PO
+text = text.replace(/SPC         /gi, '\PO : ');
+
+// Remove empty line after O/Date
+text = text.replace(
+    /O\/Date : (.*)\n(.*)/g,
+    'O/Date : $1'
+);
+
+// Remove empty lines after D/Date
+text = text.replace(
+    /D\/Date : (.*)\n(.*)\n(.*)/g,
+    'D/Date : $1'
+);
+
+// Remove empty lines after PO
+text = text.replace(
+    /PO : (.*)\n(.*)\n(.*)/g,
+    'PO : $1'
+);
+
+// Strip end of PO line
+text = text.replace(
+    /PO : (.*)           (.*)  (.*)                              (.*)/g,
+    'PO : $1'
+);
+
+// Strip end of PO line
+text = text.replace(
+    /\n                        /g,
+    '\n                             '
+);
+
+// Replace these lines with nothing
+
+text = text.replace(/(.*)P U R C H A S E   O R D E R   S T A T U S   R E P O R T(.*)/gi, '');
+text = text.replace(/(.*)For all status codes(.*)/gi, '');
+text = text.replace(/(.*)Print Date(.*)/gi, '');
+text = text.replace(/(.*)s12\.00H(.*)/gi, '');
+text = text.replace(/(.*)s21\.00H(.*)/gi, '');
+text = text.replace(/User    : .*/gi, '');
+text = text.replace(/(.*)Order Totals (.*)/gi, '');
+text = text.replace(/(.*)-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------(.*)/gi, '');
+text = text.replace(/\*\*END\*\*/gi, '');
+
+// Put PO, D/Date and O/Date on the same line
+text = text.replace(
+    /PO : (.*)\nO\/Date : (.*)\nD\/Date : (.*)\n/g,
+    '$1 $2 $3'
+);
+
+//Move product line up one
+text = text.replace(/\n                             Product/gi, 'Product');
+
+// Put PO line on its own line above dates etc
+text = text.replace(
+    /(.*)Product         Description                   NI  Or Qty     U\/Cost Item Cost Ex Qty Rc Qty Cn Qty   Cn Wgt In Qty   In Wgt GRN No  GRN Date     Qty     Wgt Reference  INV No     INV Date   Qty     Wgt   Value/g,
+    'PO       O/Date    D/Date    Product         Description                   NI  Or Qty     U/Cost Item Cost Ex Qty Rc Qty Cn Qty   Cn Wgt In Qty   In Wgt GRN No  GRN Date     Qty     Wgt Reference  INV No     INV Date   Qty     Wgt   Value\n$1'
+);
+
+// Replace these lines with nothing
+
+text = text.replace(/Customer    Order           Ver  Supplier                         Depot/gi, '');
+text = text.replace(/(.*)Product         Description(.*)/gi, '');
+
+// Put header at top
+text = text.replace(/(.*)/s, 'PO       O/Date    D/Date    Product         Description                   NI  Or Qty     U/Cost Item Cost Ex Qty Rc Qty Cn Qty   Cn Wgt In Qty   In Wgt GRN No  GRN Date     Qty     Wgt Reference  INV No     INV Date   Qty     Wgt   Value\n$1');
+
+// Single returns
+text = text.replace(/\n{2,}/g, '\n');
+
+// Move onto one line
+text = text.replace(
+    /(\d{7}[ \t]+\d{2}\/\d{2}\/\d{2}[ \t]+\d{2}\/\d{2}\/\d{2})\n                             /g,
+    '$1    '
+);
+
+//// Fill down into blank line beginnings
+//text = text.replace(
+//    /(\d{7}[ \t]+\d{2}\/\d{2}\/\d{2}[ \t]+\d{2}\/\d{2}\/\d{2})(.*)\n                             /g,
+//    '$1$2\n$1    '
+//);
+
+const regex = /(\d{7}[ \t]+\d{2}\/\d{2}\/\d{2}[ \t]+\d{2}\/\d{2}\/\d{2})(.*)\n                             /g;
+
+while (regex.test(text)) {
+    text = text.replace(
+        regex,
+        '$1$2\n$1    '
+    );
+}
+
+// ==========================================
+// End text processing
+// ==========================================
+
+    output.value = text;
+}
+
+// Run once on page load so the sample text is processed
+processText();
+
+// Re-process whenever the input changes
+input.addEventListener('input', processText);
+
+// ==========================================
+// Draggable divider
+// ==========================================
+
+let dragging = false;
+
+divider.addEventListener('mousedown', () => {
+    dragging = true;
+    document.body.style.cursor = 'row-resize';
+});
+
+document.addEventListener('mouseup', () => {
+    dragging = false;
+    document.body.style.cursor = '';
+});
+
+document.addEventListener('mousemove', (e) => {
+    if (!dragging) return;
+
+    const totalHeight = window.innerHeight;
+    const dividerHeight = divider.offsetHeight;
+
+    let topHeight = e.clientY;
+
+    // Prevent either box becoming too small
+    topHeight = Math.max(50, topHeight);
+    topHeight = Math.min(
+        totalHeight - dividerHeight - 50,
+        topHeight
+    );
+
+    input.style.height = topHeight + 'px';
+    output.style.height =
+        (totalHeight - topHeight - dividerHeight) + 'px';
+});
+</script>
+
+</body>
+</html>
