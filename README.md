@@ -1,6 +1,6 @@
 Formats PO Status report 3-1-8, that is showing every order for a supplier in a certain timeframe, so it's compatible with text-to-columns in Excel.
 
-Paste the report into the top pane.
+Usage: Paste the report into the top pane.
 
 Deployed: https://joanne342.github.io/3-1-8-PO-status-report-formatter/
 
